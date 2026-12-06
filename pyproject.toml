@@ -1,0 +1,41 @@
+[project]
+name = "foodalt"
+version = "1.0.0"
+description = "Alternatives plus saines aux produits alimentaires vendus en France (Open Food Facts)"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "pyarrow>=18",
+    "pydantic-settings>=2.6",
+    "pymongo>=4.13",
+    "uvicorn[standard]>=0.32",
+]
+
+[dependency-groups]
+pipeline = ["pyspark>=4.1,<4.2"]
+eval = ["cohere>=5.13", "duckdb>=1.1"]
+dev = ["httpx>=0.28", "pytest>=8.3", "pytest-asyncio>=0.25", "ruff>=0.8"]
+
+[tool.uv]
+package = false
+default-groups = ["dev", "pipeline", "eval"]
+
+[tool.pytest.ini_options]
+pythonpath = ["pipeline", "pipeline/tests", "api"]
+testpaths = ["pipeline/tests", "api/tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310" # the Spark image runs Python 3.10
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+"api/**" = ["UP017"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["foodalt", "app", "conftest"]
