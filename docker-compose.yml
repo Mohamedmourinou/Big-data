@@ -1,0 +1,65 @@
+services:
+  mongo:
+    image: mongo:8.0
+    container_name: foodalt-mongo
+    ports:
+      - "27018:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    container_name: foodalt-api
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      MONGO_URL: mongodb://mongo:27017
+    ports:
+      - "8001:8000"
+    volumes:
+      - ./data:/data:ro # for: docker compose run --rm api python -m app.load /data
+
+  web:
+    build: ./web
+    container_name: foodalt-web
+    depends_on:
+      - api
+    ports:
+      - "3001:80"
+
+  # Batch job, run on demand: docker compose run --rm spark
+  spark:
+    image: apache/spark:4.1.4-java21-python3
+    profiles: [pipeline]
+    user: "${UID:-1000}:${GID:-1000}"
+    working_dir: /app
+    environment:
+      PYTHONPATH: /app/pipeline
+      HOME: /tmp
+    command:
+      - /opt/spark/bin/spark-submit
+      - --master=local[*]
+      - --driver-memory=6g
+      - --conf=spark.sql.shuffle.partitions=64
+      - --conf=spark.ui.showConsoleProgress=false
+      - pipeline/job.py
+      - /data
+    ports:
+      - "4040:4040" # Spark UI while the job runs
+    volumes:
+      - ./pipeline:/app/pipeline:ro
+      - ./data:/data
+      # Hadoop needs a name for the user that writes into ./data
+      - /etc/passwd:/etc/passwd:ro
+      - /etc/group:/etc/group:ro
+
+volumes:
+  mongo-data:
